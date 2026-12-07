@@ -1,0 +1,23 @@
+# Vivado generated project (rebuild with scripts/create_project.tcl)
+vivado/
+vivado_demo/
+*.jou
+*.log
+*.str
+*.pb
+*.wdb
+*.backup.*
+.Xil/
+xsim.dir/
+webtalk*
+usage_statistics_webtalk.*
+vivado_pid*.zip
+*.cache/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+
+# OS
+Thumbs.db
+desktop.ini
