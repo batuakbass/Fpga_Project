@@ -44,6 +44,8 @@ set_property top tb_gas_main_fsm [get_filesets sim_1]
 set_property top_lib xil_defaultlib [get_filesets sim_1]
 # testbenches stop their own clock (< 100 us); 1 ms is a safe upper bound
 set_property -name {xsim.simulate.runtime} -value {1ms} -objects [get_filesets sim_1]
+# Fix Vivado 2015.3 xelab multi-thread teardown hang on Windows 10/11
+set_property -name {xsim.elaborate.mt_level} -value {off} -objects [get_filesets sim_1]
 
 update_compile_order -fileset sources_1
 update_compile_order -fileset sim_1
@@ -51,5 +53,6 @@ update_compile_order -fileset sim_1
 puts "=================================================================="
 puts " Project created: $proj_dir/$proj_name.xpr"
 puts " Simulation top : tb_gas_main_fsm  (change in Simulation Settings)"
-puts " Testbenches    : tb_input_ffs, tb_counters, tb_sensor_path, tb_gas_main_fsm"
+puts " Week 10 TBs    : tb_input_ffs, tb_counters, tb_sensor_path, tb_gas_main_fsm"
+puts " Week 11 TBs    : tb_pwm_fan, tb_buzzer_driver, tb_seg7_driver, tb_lcd16x2_ctrl, tb_xadc_interface"
 puts "=================================================================="

@@ -21,7 +21,7 @@
    ```
    Tek tek dalga formu (waveform) incelemek için sol panelde **Simulation Sources** altında istediğiniz `tb_*.vhd` dosyasına sağ tıklayıp **Set as Top** → **Run Behavioral Simulation** deyin.
 
-> **Not:** Tüm 18 RTL dosyası + 4 testbench dosyası katı **VHDL-93** standardında derlenip simüle edilmiş ve **4/4 ALL TESTS PASSED** olarak doğrulanmıştır.
+> **Not:** Tüm 20 RTL dosyası + 9 birim testbench'i (Week 10 + Week 11) katı **VHDL-93** standardında derlenip simüle edilmiş ve **9/9 ALL TESTS PASSED** olarak doğrulanmıştır.
 
 ---
 
@@ -159,17 +159,15 @@ flowchart TB
 
 ---
 
-### D. Week 11 Çevre Birimi İskeletleri (`rtl/peripherals/`) — *Portlar Sabitlendi, İçi Week 11'de Doldurulacak*
+### D. Week 11 Çevre Birimi Alt Sistemleri (`rtl/peripherals/` & `rtl/core/bin2bcd.vhd`) — *Tamamlandı & Test Edildi*
 
-Bu 5 dosyanın `entity` (giriş/çıkış portları) tamamen sabitlenmiştir ve `gas_detector_top.vhd`'ye bağlanmıştır; mimarileri şimdilik güvenli boş değerler (`stub`) döndürür:
-
-| Dosya | Sahibi | Week 11'de İçine Yazılacak Mantık |
+| Dosya | Sahibi | İçindeki Donanım Mantığı |
 | :--- | :--- | :--- |
-| **`rtl/peripherals/xadc_interface.vhd`** | Hatip Adar Temel | Xilinx `UNISIM.XADC` bloğu (kanal `VAUX6`, genişletilmiş örnekleme), DRP üzerinden 12-bit okuma. |
-| **`rtl/peripherals/pwm_fan.vhd`** | Furkan Şan | 5 kHz PWM sayacı (`0..19_999`), Duty MUX (`0` / `6000` / `200*G10`), karşılaştırıcı (`motor_en`), sabit yön (`IN1=1, IN2=0`). |
-| **`rtl/peripherals/buzzer_driver.vhd`** | Yusuf Asaf Yiğit | 1 kHz (`49_999`) ve 2.5 kHz (`19_999`) ton sayaçları + T-FF'ler, Ton MUX, `flash` ile kesikli beep ve `muted` kapılaması. |
-| **`rtl/peripherals/seg7_driver.vhd`** | Yusuf Asaf Yiğit | Active-low BCD → 7-segment kod çözücü (en sağdaki hane `an(0)`), `show = '0'` iken ekranı karartma. |
-| **`rtl/peripherals/lcd16x2_ctrl.vhd`** | Muhammet Fatih Satık | HD44780 4-bit başlatma dizisi, gecikme sayacı, `bin2bcd` dönüştürücü, Satır 1 (3-to-1) ve Satır 2 (8-to-1) mesaj MUX'u. |
+| **`rtl/peripherals/xadc_drp_ctrl.vhd` + `xadc_interface.vhd`** | Hatip Adar Temel | Xilinx `UNISIM.XADC` (`VAUX6`, `ACQ=1` genişletilmiş örnekleme, 25 MHz ADCCLK) + saf RTL DRP okuyucu (`0x16`, `DO[15:4]` → 100 Hz `sample_valid`). |
+| **`rtl/peripherals/pwm_fan.vhd`** | Furkan Şan | 5 kHz PWM sayacı (`0..19_999`), 3-to-1 Duty MUX (`0` / `6000` / `200*G10`), kayıtlı karşılaştırıcı (`motor_en`), sabit yön (`IN1=1, IN2=0`). |
+| **`rtl/peripherals/buzzer_driver.vhd`** | Yusuf Asaf Yiğit | 1 kHz (`49_999`) ve 2.5 kHz (`19_999`) ton sayaçları + T-FF'ler, 2-to-1 Ton MUX, `flash` ile kesikli beep, `muted` kapılaması ve `ACTIVE_BUZZER` yedeği. |
+| **`rtl/peripherals/seg7_driver.vhd`** | Yusuf Asaf Yiğit | Active-low BCD (`0..9`) → 7-segment kod çözücü (`an="1110"` sağdaki hane), `show = '0'` iken karartma. |
+| **`rtl/core/bin2bcd.vhd` + `rtl/peripherals/lcd16x2_ctrl.vhd`** | Muhammet Fatih Satık | 7-bit Double-Dabble BCD dönüştürücü (3×4-bit kayıtlı hane) + HD44780 4-bit başlatma dizisi, gecikme sayacı, Satır 1 (3-to-1) ve Satır 2 (8-to-1) mesaj MUX'u. |
 
 ---
 
@@ -180,16 +178,21 @@ Bu 5 dosyanın `entity` (giriş/çıkış portları) tamamen sabitlenmiştir ve 
 
 ---
 
-### F. Testbench Dosyaları (`tb/`) — *Week 10 Simülasyonları (4/4 PASS)*
+### F. Testbench Dosyaları (`tb/`) — *Week 10 + Week 11 Simülasyonları (9/9 PASS)*
 
 Her testbench kendi kendini denetler (`check` prosedürü) ve sonunda konsola **`ALL TESTS PASSED`** yazar:
 
-| Dosya | Hangi Modülleri Test Eder? | Neyi Kanıtlar? |
-| :--- | :--- | :--- |
-| **`tb/tb_input_ffs.vhd`** | `sync_2ff`, `debouncer`, `toggle_ff`, `mute_ff` | 2 saatlik senkronizör gecikmesini, gürültülü buton sıçramalarının elenip tek `rise` darbesi üretilmesini, T-FF terslemesini ve `mute_ff`'nin sadece `DANGER` içinde set olup çıkışta sıfırlanmasını. |
-| **`tb/tb_counters.vhd`** | `timebase_gen`, `tick_counter`, `warmup_counter`, `countdown_fsm` | Tick periyotlarının tam `MAX+1` saat sürdüğünü, warm-up sayacının `0`'da durup `BTNU` ile yeniden yüklendiğini, Ext.1 geri sayımının `3 -> 2 -> 1 -> RUN` akışını ve `SW0=0` / `WARNING` çıkışında iptal edildiğini. |
-| **`tb/tb_sensor_path.vhd`** | `moving_avg8`, `gas_scaler`, `g10_history_reg` | `990/1010` dalgalı okumalarının tam `1000` ortalamasına yumuşatıldığını, `K = 3151` ile `D0=420..DFS=2500` aralığının `G10 = 0..100`'e (kırpma dahil) ölçeklendiğini ve `+1.0` artışta `RAPID RISE` bayrağının kalktığını (`+0.9`'da kalkmadığını). |
-| **`tb/tb_gas_main_fsm.vhd`** | `gas_main_fsm` | `WARM-UP` sırasında gazın yok sayıldığını, tüm geçişleri (`0.8/1.0` ve `3.5/4.0` histerezis bantları dahil), doğrudan `SAFE <-> DANGER` sıçramalarını, `update_tick` olmadan durumun değişmediğini, `BTNU` resetini ve Moore LED/Buzzer çıkışlarını. |
+| Dosya | Hafta | Hangi Modülleri Test Eder? | Neyi Kanıtlar? |
+| :--- | :---: | :--- | :--- |
+| **`tb/tb_input_ffs.vhd`** | W10 | `sync_2ff`, `debouncer`, `toggle_ff`, `mute_ff` | 2 saatlik senkronizör gecikmesi, gürültülü buton sıçrama filtresi + tek `rise` darbesi, T-FF ve `mute_ff` set/clear. |
+| **`tb/tb_counters.vhd`** | W10 | `timebase_gen`, `tick_counter`, `warmup_counter`, `countdown_fsm` | Tick periyotları (`MAX+1`), warm-up `0`'da durma + `BTNU` reload, Ext.1 `3→2→1→RUN` ve iptal. |
+| **`tb/tb_sensor_path.vhd`** | W10 | `moving_avg8`, `gas_scaler`, `g10_history_reg` | 8-örnek hareketli ortalama, `K = 3151` ile `G10 = 0..100` ölçekleme + kırpma, `+1.0` RAPID RISE bayrağı. |
+| **`tb/tb_gas_main_fsm.vhd`** | W10 | `gas_main_fsm` | Tüm durum geçişleri, `0.8/1.0` ve `3.5/4.0` histerezis bantları, direkt `SAFE↔DANGER`, `BTNU` reset ve Moore çıkışları. |
+| **`tb/tb_pwm_fan.vhd`** | W11 | `pwm_fan` | `%0` (OFF), `%30` (Ext.1), `%40` (`G=4.0`), `%70` (`G=7.0`), `%100` (`G=10.0`) PWM duty oranları ve yön pinleri. |
+| **`tb/tb_buzzer_driver.vhd`** | W11 | `buzzer_driver` | SAFE sessiz, WARNING sabit 1 kHz, DANGER kesikli 2.5 kHz, `muted=1` susturma ve `ACTIVE_BUZZER` modu. |
+| **`tb/tb_seg7_driver.vhd`** | W11 | `seg7_driver` | `0..9` active-low segment kodları, Ext.1 `3→2→1` dizisi, geçersiz BCD ve `show='0'` karartma. |
+| **`tb/tb_lcd16x2_ctrl.vhd`** | W11 | `lcd16x2_ctrl`, `bin2bcd` | Sanal HD44780 alıcı ile 4-bit init dizisi ve 6 durumun (`WARM-UP`, `SAFE`, `WARNING`, `RAPID RISE`, `DANGER 10.0`, `DANGER MUTED`) ASCII metinleri. |
+| **`tb/tb_xadc_interface.vhd`** | W11 | `xadc_drp_ctrl` | `0x16` (`VAUX6`) DRP adresi, `eoc→den→drdy` zamanlaması, `DO[15:4]` yakalama ve `sample_tick` çıkışı. |
 
 ---
 

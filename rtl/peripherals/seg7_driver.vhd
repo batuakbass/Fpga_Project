@@ -1,13 +1,14 @@
 --------------------------------------------------------------------------------
 -- EE2003 Group S2.G12 - Gas Leak Detector
 -- File    : seg7_driver.vhd                    Owner: Yusuf Asaf Yigit
--- Status  : WEEK 11 SKELETON - port list is frozen, architecture is a stub.
--- Purpose : Show the Extension 1 countdown digit (3/2/1) on the rightmost
---           Basys3 7-segment digit. Segments and anodes are ACTIVE-LOW.
---           seg(0)=CA ... seg(6)=CG ; an(0) = rightmost digit.
+-- Purpose : Active-low BCD (0..9) -> 7-segment decoder for the Basys3
+--           rightmost digit (an(0)). Used by Extension 1 to display the
+--           3-2-1 countdown before the fan starts in WARNING state.
 --
--- TODO (Week 11): BCD -> 7-segment decoder (truth table in report), blank
---                 when show = '0', TB that checks the codes for 0..9.
+--   Basys3 segment mapping (active-low: '0' = ON, '1' = OFF):
+--     seg(0)=CA (top), seg(1)=CB (top-right), seg(2)=CC (bottom-right),
+--     seg(3)=CD (bottom), seg(4)=CE (bottom-left), seg(5)=CF (top-left),
+--     seg(6)=CG (middle).  dp = '1' (off).
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -23,9 +24,24 @@ entity seg7_driver is
     );
 end entity seg7_driver;
 
-architecture stub of seg7_driver is
+architecture rtl of seg7_driver is
+    signal seg_dec : std_logic_vector(6 downto 0);
 begin
-    seg <= (others => '1');   -- all segments off
+    -- Combinational BCD to 7-segment decoder (CG..CA, active-low)
+    with digit select seg_dec <=
+        "1000000" when "0000",   -- 0 : A B C D E F
+        "1111001" when "0001",   -- 1 : B C
+        "0100100" when "0010",   -- 2 : A B D E G
+        "0110000" when "0011",   -- 3 : A B C D G
+        "0011001" when "0100",   -- 4 : B C F G
+        "0010010" when "0101",   -- 5 : A C D F G
+        "0000010" when "0110",   -- 6 : A C D E F G
+        "1111000" when "0111",   -- 7 : A B C
+        "0000000" when "1000",   -- 8 : A B C D E F G
+        "0010000" when "1001",   -- 9 : A B C D F G
+        "1111111" when others;   -- blank for invalid BCD
+
+    seg <= seg_dec when show = '1' else "1111111";
     dp  <= '1';
-    an  <= "1111";            -- all digits off
-end architecture stub;
+    an  <= "1110"  when show = '1' else "1111";   -- rightmost digit only
+end architecture rtl;
