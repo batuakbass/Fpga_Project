@@ -3,11 +3,12 @@
 -- File    : tb_pwm_fan.vhd                     Owner: Furkan San
 -- DUT     : pwm_fan (5 kHz PWM counter, duty MUX, comparator)
 -- Checks  : Proposal Section 9 simulation plan:
---             * OFF (0 %), Ext.1 fan_run (30 %),
---             * DANGER at G = 4.0 (40 %), G = 7.0 (70 %), G = 10.0 (100 %),
+--             * OFF (0 %), Ext.1 fan_run (fixed duty),
+--             * DANGER duty = base + slope * G10, clamped at 100 %,
+--             * Full-power start kick (second DUT, KICK_CLKS = 300),
 --             * Fixed forward direction pins IN1 = '1', IN2 = '0'.
---           Scaled PWM period = 100 clocks (PWM_MAX=99, DUTY_PER_G10=1,
---           EXT1_DUTY=30) so each 1 % duty = exactly 1 clock cycle.
+--           Scaled PWM period = 100 clocks (PWM_MAX=99, BASE_DUTY=20,
+--           DUTY_PER_G10=1, EXT1_DUTY=30) so each 1 % duty = exactly 1 clock cycle.
 -- Expect  : "tb_pwm_fan: ALL TESTS PASSED"
 --------------------------------------------------------------------------------
 library ieee;
@@ -31,14 +32,17 @@ architecture sim of tb_pwm_fan is
     signal motor_en   : std_logic;
     signal motor_in1  : std_logic;
     signal motor_in2  : std_logic;
+    signal kick_en    : std_logic;
 begin
     clk <= not clk after T_CLK / 2 when not done else '0';
 
     dut : entity work.pwm_fan
         generic map (
             PWM_MAX      => PERIOD - 1,   -- 99
+            BASE_DUTY    => 20,           -- 20 clocks (20 %)
             DUTY_PER_G10 => 1,            -- 1 clock per G10 unit (1 %)
-            EXT1_DUTY    => 30            -- 30 clocks (30 %)
+            EXT1_DUTY    => 30,           -- 30 clocks (30 %)
+            KICK_CLKS    => 0             -- steady duty only
         )
         port map (
             clk       => clk,
@@ -50,6 +54,12 @@ begin
             motor_in1 => motor_in1,
             motor_in2 => motor_in2
         );
+
+    dut_kick : entity work.pwm_fan
+        generic map (PWM_MAX => PERIOD - 1, BASE_DUTY => 20, DUTY_PER_G10 => 1,
+                     EXT1_DUTY => 30, KICK_CLKS => 300)
+        port map (clk => clk, rst => rst, in_danger => in_danger, fan_run => fan_run,
+                  g10 => g10, motor_en => kick_en, motor_in1 => open, motor_in2 => open);
 
     stim : process
         variable errors    : natural := 0;
@@ -101,21 +111,46 @@ begin
         in_danger <= '0'; fan_run <= '1'; g10 <= to_unsigned(25, C_G10_WIDTH);
         measure_duty(30, "Ext.1 WARNING 30%");
 
-        -- 3) DANGER at G = 4.0 -> 40 %
+        -- 3) DANGER at G = 4.0 -> 20 + 40 %
         in_danger <= '1'; fan_run <= '0'; g10 <= to_unsigned(40, C_G10_WIDTH);
-        measure_duty(40, "DANGER G=4.0");
+        measure_duty(60, "DANGER G=4.0");
 
-        -- 4) DANGER at G = 7.0 -> 70 %
+        -- 4) DANGER at G = 7.0 -> 20 + 70 %
         in_danger <= '1'; fan_run <= '0'; g10 <= to_unsigned(70, C_G10_WIDTH);
-        measure_duty(70, "DANGER G=7.0");
+        measure_duty(90, "DANGER G=7.0");
 
-        -- 5) DANGER at G = 10.0 -> 100 %
+        -- 5) DANGER at G = 10.0 -> clamped at 100 %
         in_danger <= '1'; fan_run <= '0'; g10 <= to_unsigned(100, C_G10_WIDTH);
         measure_duty(100, "DANGER G=10.0");
 
         -- 6) DANGER has priority over Ext.1 fan_run
-        in_danger <= '1'; fan_run <= '1'; g10 <= to_unsigned(80, C_G10_WIDTH);
-        measure_duty(80, "DANGER priority over Ext.1");
+        in_danger <= '1'; fan_run <= '1'; g10 <= to_unsigned(65, C_G10_WIDTH);
+        measure_duty(85, "DANGER priority over Ext.1");
+
+        -- 7) Start kick: OFF -> Ext.1 gives 300 clocks at 100 %, then 30 %
+        in_danger <= '0'; fan_run <= '0';
+        for i in 1 to 5 loop wait until rising_edge(clk); end loop;
+        wait for 1 ns;
+        check(kick_en = '0', "fan must be OFF before the kick");
+        fan_run <= '1';
+        for i in 1 to 2 loop wait until rising_edge(clk); end loop;
+        wait for 1 ns;
+        high_cnt := 0;
+        for i in 1 to 290 loop
+            if kick_en = '1' then high_cnt := high_cnt + 1; end if;
+            wait until rising_edge(clk);
+            wait for 1 ns;
+        end loop;
+        check(high_cnt = 290, "start kick must be 100 %");
+        for i in 1 to 20 loop wait until rising_edge(clk); end loop;
+        wait for 1 ns;
+        high_cnt := 0;
+        for i in 1 to PERIOD loop
+            if kick_en = '1' then high_cnt := high_cnt + 1; end if;
+            wait until rising_edge(clk);
+            wait for 1 ns;
+        end loop;
+        check(high_cnt = 30, "duty must return to 30 % after the kick");
 
         if errors = 0 then
             report "tb_pwm_fan: ALL TESTS PASSED" severity note;

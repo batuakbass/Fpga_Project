@@ -47,6 +47,10 @@ package gas_detector_pkg is
     constant C_TH_DANGER_LEAVE : natural := 35;  -- G <  3.5 -> leave DANGER
     constant C_RAPID_RISE_DIFF : natural := 10;  -- +1.0 within 1 s -> RAPID RISE
 
+    -- Rate limits of the gas level, in 100 Hz samples per 0.1 step (g10_slew)
+    constant C_RISE_SAMPLES    : natural := 4;   -- rises  by at most 2.5  per second
+    constant C_FALL_SAMPLES    : natural := 40;  -- falls  by at most 0.25 per second
+
     ---------------------------------------------------------------------------
     -- XADC / calibration (Proposal Section 8).
     -- Replace D0 / DFS with the values measured on the training board.
@@ -64,8 +68,12 @@ package gas_detector_pkg is
     ---------------------------------------------------------------------------
     -- Fan PWM compare values (Proposal Section 8)
     ---------------------------------------------------------------------------
-    constant C_PWM_PER_G10     : natural := 200;   -- compare = 200 * G10 -> 10*G %
-    constant C_PWM_EXT1_FIXED  : natural := 6000;  -- 30 %
+    -- Measured on the training board: the motor stops at about 70 % duty, so
+    -- the usable range starts above that value.
+    constant C_PWM_BASE        : natural := 14_000; -- 70 %
+    constant C_PWM_PER_G10     : natural := 60;     -- + 3 % per 1.0 -> 82 .. 100 %
+    constant C_PWM_EXT1_FIXED  : natural := 16_000; -- 80 % (Extension 1)
+    constant C_FAN_KICK_CLKS   : natural := 50_000_000; -- 0.5 s full power at start
 
 end package gas_detector_pkg;
 

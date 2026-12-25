@@ -8,7 +8,7 @@
 --           virtual HD44780 LCD.
 -- Time    : 1 "second" is shortened to 200 us, so the 30 s warm-up takes 6 ms.
 --           PWM (5 kHz) and buzzer tones run at their real frequencies.
--- Expect  : "tb_gas_detector_top: ALL TESTS PASSED" after about 19 ms (run all)
+-- Expect  : "tb_gas_detector_top: ALL TESTS PASSED" after about 30 ms (run all)
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -28,9 +28,9 @@ architecture sim of tb_gas_detector_top is
     end record;
     type gas_profile_t is array (natural range <>) of gas_step_t;
     constant PROFILE : gas_profile_t := (
-        (0, 3),      (2000, 60),  (4000, 3),   (7000, 9),   (8000, 25),
-        (9600, 9),   (10100, 7),  (11000, 25), (12500, 50), (14200, 80),
-        (15100, 37), (15900, 33), (16700, 115), (17700, 3));
+        (0, 3),      (2000, 30),  (3500, 3),   (7000, 9),   (8000, 25),
+        (9600, 9),   (11100, 7),  (11900, 25), (13400, 50), (15100, 80),
+        (15800, 37), (19600, 33), (20300, 115), (21500, 3));
 
     -- Writes the XADC analog file. xsim evaluates this constant during
     -- elaboration, so re-elaborate if design.txt is ever deleted.
@@ -75,7 +75,7 @@ begin
 
     dut : entity work.gas_detector_top
         generic map (MAX_100HZ => 199, MAX_200MS => 3_999, MAX_250MS => 4_999,
-                     MAX_1S => 19_999, DEBOUNCE => 99,
+                     MAX_1S => 19_999, DEBOUNCE => 99, FAN_KICK => 10_000,
                      CAL_D0 => 420, CAL_DFS => 2500, LCD_FAST => true)
         port map (clk => clk, btnu => btnu, btnc => btnc, sw0 => sw0,
                   vauxp6 => '0', vauxn6 => '0',
@@ -205,67 +205,79 @@ begin
         check(g = 0 and half(y) and r = 0, "WARNING: only yellow flashes");
         check(half(b) and edges = 2, "WARNING: steady 1 kHz tone");
         check(m = 0, "WARNING: fan OFF while SW0 = 0");
-        go_to(10000);
+        go_to(11000);
         check_lcd("GAS LEVEL:  0.9 ", "Gas Increasing  ", "0.9 from above stays WARNING");
-        go_to(10500);
+        go_to(11400);
         check_lcd("GAS LEVEL:  0.7 ", "SAFE            ", "0.7 returns to SAFE");
 
         ------------------------------------------------ Extension 1: 3-2-1 countdown
-        go_to(10600);
+        go_to(11500);
         sw0 <= '1';
-        go_to(11120);
+        go_to(12030);
         check(seg = "0110000" and an = "1110" and fan = '0', "countdown shows 3, fan OFF");
-        go_to(11320);
+        go_to(12230);
         check(seg = "0100100" and an = "1110" and fan = '0', "countdown shows 2, fan OFF");
-        go_to(11520);
+        go_to(12430);
         check(seg = "1111001" and an = "1110" and fan = '0', "countdown shows 1, fan OFF");
-        go_to(11700);
+        go_to(12700);
         check(an = "1111", "display is blank after the countdown");
         measure(20_000);
-        check(m = 30, "fan runs at 30 % after the countdown");
-        go_to(12000);
+        check(m = 80, "fan runs at 80 % after the countdown");
+        go_to(12950);
         sw0 <= '0';
-        go_to(12100);
+        go_to(13000);
         measure(20_000);
         check(m = 0, "SW0 = 0 stops the fan");
 
         ------------------------------------------------ DANGER
-        go_to(13000);
+        go_to(13900);
         check(rapid_seen, "RAPID RISE message after a sudden increase");
         check_lcd("GAS LEVEL:  5.0 ", "DANGER          ", "DANGER");
         measure(40_000);
         check(half(g) and half(y) and half(r), "DANGER: all three LEDs flash");
         check(b >= 20 and b <= 30, "DANGER: periodic beep");
-        check(m = 50 and in1 = '1' and in2 = '0', "G = 5.0 -> fan 50 % forward");
+        check(m = 85 and in1 = '1' and in2 = '0', "G = 5.0 -> fan 85 % forward");
 
         ------------------------------------------------ Extension 2: mute
-        go_to(13600);
+        go_to(14500);
         btnc <= '1', '0' after 5 us;
-        go_to(13700);
-        measure(40_000);
-        check(b = 0 and m = 50, "mute silences the buzzer, fan keeps running");
-        check_lcd("GAS LEVEL:  5.0 ", "DANGER MUTED    ", "MUTED");
         go_to(14600);
+        measure(40_000);
+        check(b = 0 and m = 85, "mute silences the buzzer, fan keeps running");
+        check_lcd("GAS LEVEL:  5.0 ", "DANGER MUTED    ", "MUTED");
+        go_to(15500);
         measure(20_000);
-        check(m = 80, "G = 8.0 -> fan 80 %");
+        check(m = 94, "G = 8.0 -> fan 94 %");
 
         ------------------------------------------------ DANGER hysteresis / overload
-        go_to(15500);
+        go_to(16000);                            -- input is 3.7, output falls slowly
+        measure(20_000);
+        check(m >= 91 and m <= 93, "slow fall: fan slows down gradually");
+        go_to(19400);
         check_lcd("GAS LEVEL:  3.7 ", "DANGER MUTED    ", "3.7 from above stays DANGER");
-        go_to(16300);
+        go_to(20000);
         check_lcd("GAS LEVEL:  3.3 ", "Gas Increasing  ", "3.3 returns to WARNING");
-        go_to(17200);
+        go_to(20500);                            -- input is 10.0 since 20300
+        measure(20_000);
+        check(m >= 85 and m <= 94, "slow rise: fan speeds up gradually");
+        go_to(21000);
         check_lcd("GAS LEVEL: 10.0 ", "DANGER          ", "overload is clamped at 10.0");
         measure(40_000);
         check(m = 100, "G = 10.0 -> fan 100 %");
         check(b >= 20 and b <= 30, "buzzer sounds again on a new alarm");
-        go_to(18100);
-        check_lcd("GAS LEVEL:  0.3 ", "SAFE            ", "DANGER -> SAFE directly");
+
+        ------------------------------------------------ Slow fall after a gas puff
+        go_to(24000);                            -- gas is gone since 21500
+        check(line2 = "DANGER          ", "alarm is held after the gas puff");
+        go_to(28000);
+        check(line2 = "Gas Increasing  ", "level passes through WARNING while falling");
+        go_to(29500);
+        check_lcd("GAS LEVEL:  0.3 ", "SAFE            ", "level ends in SAFE");
 
         ------------------------------------------------ BTNU reset
-        go_to(18500);
+        go_to(29700);
         btnu <= '1', '0' after 5 us;
-        go_to(18600);
+        go_to(29800);
         measure(20_000);
         check(g = 0 and y = 0 and r = 0 and b = 0 and m = 0, "BTNU -> WARM-UP, outputs OFF");
         check(rs_setup_ok, "LCD RS must be stable before E rises");

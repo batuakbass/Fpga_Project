@@ -4,7 +4,8 @@
 -- Purpose : Top level for Basys3. Connects
 --             inputs  : sync_2ff + debouncer (BTNU, BTNC), sync_2ff (SW0)
 --             timing  : timebase_gen, warmup_counter
---             sensor  : xadc_interface -> moving_avg8 -> gas_scaler -> g10_history_reg
+--             sensor  : xadc_interface -> moving_avg8 -> gas_scaler
+--                       -> g10_slew -> g10_history_reg
 --             control : gas_main_fsm, mute_ff, countdown_fsm, toggle_ff (2 Hz flash)
 --             outputs : LEDs, buzzer_driver, pwm_fan, seg7_driver, lcd16x2_ctrl
 --------------------------------------------------------------------------------
@@ -23,6 +24,7 @@ entity gas_detector_top is
         DEBOUNCE    : natural := C_DEBOUNCE_MAX;
         CAL_D0      : natural := C_CAL_D0;
         CAL_DFS     : natural := C_CAL_DFS;
+        FAN_KICK    : natural := C_FAN_KICK_CLKS;
         LCD_FAST    : boolean := false        -- true only in tb_gas_detector_top
     );
     port (
@@ -62,7 +64,8 @@ architecture structural of gas_detector_top is
     signal smp_valid, avg_valid      : std_logic;
     signal smp_data                  : std_logic_vector(C_ADC_WIDTH-1 downto 0);
     signal avg_val                   : unsigned(C_ADC_WIDTH-1 downto 0);
-    signal g10_valid                 : std_logic;
+    signal raw_valid, g10_valid      : std_logic;
+    signal g10_raw                   : unsigned(C_G10_WIDTH-1 downto 0);
     signal g10                       : unsigned(C_G10_WIDTH-1 downto 0);
     signal rapid_rise                : std_logic;
     -- control
@@ -111,7 +114,11 @@ begin
     u_scale : entity work.gas_scaler
         generic map (D0 => CAL_D0, DFS => CAL_DFS)
         port map (clk => clk, rst => rst, avg_valid => avg_valid, avg_in => avg_val,
-                  g10_valid => g10_valid, g10 => g10);
+                  g10_valid => raw_valid, g10 => g10_raw);
+
+    u_slew : entity work.g10_slew
+        port map (clk => clk, rst => rst, in_valid => raw_valid, g10_in => g10_raw,
+                  out_valid => g10_valid, g10_out => g10);
 
     u_hist : entity work.g10_history_reg
         port map (clk => clk, rst => rst, tick_1s => tick_1s, g10 => g10,
@@ -146,6 +153,7 @@ begin
                   flash => flash, muted => muted, buzzer => buzzer);
 
     u_pwm : entity work.pwm_fan
+        generic map (KICK_CLKS => FAN_KICK)
         port map (clk => clk, rst => rst, in_danger => in_danger, fan_run => fan_run, g10 => g10,
                   motor_en => motor_en, motor_in1 => motor_in1, motor_in2 => motor_in2);
 

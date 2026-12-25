@@ -117,6 +117,15 @@ begin
         rst <= '1'; tick(1); rst <= '0'; tick(1);
         request_sample(0, "After reset");
 
+        -- 6) A lost DRDY must not block the reader forever
+        eoc <= '1'; tick(1); eoc <= '0';         -- read starts, no answer
+        tick(10);
+        eoc <= '1'; tick(1); eoc <= '0';
+        check(drp_den = '0', "no second read while the first one is pending");
+        tick(1100);                              -- longer than the timeout
+        fake_xadc_conversion(777, "0000");
+        request_sample(777, "Recovery after a lost DRDY");
+
         if errors = 0 then
             report "tb_xadc_interface: ALL TESTS PASSED" severity note;
         else

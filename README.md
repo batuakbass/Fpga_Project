@@ -12,21 +12,23 @@ MQ-2 sensörünün analog çıkışı XADC ile okunur, 0.0–10.0 arası gaz sev
 |---|---|---|---|---|---|---|---|
 | ilk 30 s | WARM-UP | – | – | – | – | – | `WAIT xx s` |
 | 0–1 | SAFE | sabit | – | – | – | – | `SAFE` |
-| 1–4 | WARNING | – | 2 Hz | – | sürekli 1 kHz | – (Ek 1: %30) | `Gas Increasing` |
-| 4–10 | DANGER | 2 Hz | 2 Hz | 2 Hz | kesikli 2.5 kHz | %10·G | `DANGER` |
+| 1–4 | WARNING | – | 2 Hz | – | sürekli 1 kHz | – (Ek 1: %80) | `Gas Increasing` |
+| 4–10 | DANGER | 2 Hz | 2 Hz | 2 Hz | kesikli 2.5 kHz | %(70 + 3·G) | `DANGER` |
 
 - **Histerezis:** WARNING'e 1.0'da girilir, 0.8'in altında çıkılır. DANGER'a 4.0'da girilir, 3.5'in altında çıkılır.
+- **Hız sınırı:** G saniyede en fazla 2.5 yükselir, en fazla 0.25 düşer. Değer ani sıçramaz, gaz kesilince alarm ve fan hemen kapanmaz. Hızlar pakette `C_RISE_SAMPLES` ve `C_FALL_SAMPLES` ile ayarlanır.
 - **RAPID RISE:** G bir saniye içinde 1.0 veya daha fazla artarsa LCD'nin 1. satırında görünür.
 - **BTNU:** reset, WARM-UP'a döner.
-- **Ek 1 (SW0 = 1):** WARNING'de 7-segment 3-2-1 sayar, sonra fan %30 ile çalışır.
+- **Ek 1 (SW0 = 1):** WARNING'de 7-segment 3-2-1 sayar, sonra fan %80 ile çalışır.
+- **Fan:** Motor %70'in altında duruyor, bu yüzden DANGER'da güç G ile %82'den %100'e çıkar. Fan ilk 0.5 s tam güçle kalkar.
 - **Ek 2 (BTNC):** DANGER'da buzzer susar, fan çalışmaya devam eder.
 
 ## Veri yolu
 
 ```mermaid
 flowchart LR
-    MQ2["MQ-2 + 47k/10k bölücü"] --> XADC[xadc_interface] --> AVG[moving_avg8] --> SC[gas_scaler] --> FSM[gas_main_fsm]
-    SC --> HIS[g10_history_reg] --> LCD
+    MQ2["MQ-2 + 47k/10k bölücü"] --> XADC[xadc_interface] --> AVG[moving_avg8] --> SC[gas_scaler] --> SF[g10_slew] --> FSM[gas_main_fsm]
+    SF --> HIS[g10_history_reg] --> LCD
     BTN["BTNU, BTNC, SW0"] --> SYNC["sync_2ff + debouncer"] --> FSM
     TB["timebase_gen + warmup_counter"] --> FSM
     FSM --> LED["LED'ler"]
@@ -51,6 +53,7 @@ flowchart LR
 | `rtl/primitives/moving_avg8.vhd`, `g10_history_reg.vhd` | 8 örnek ortalama; 1 s önceki değer |
 | `rtl/core/gas_main_fsm.vhd` | 4 durumlu, histerezisli Moore FSM |
 | `rtl/core/gas_scaler.vhd` | `G10 = ((A − D0) · K) >> 16`, 0–100 arası |
+| `rtl/core/g10_slew.vhd` | Gaz seviyesinin yükselme ve düşme hızını sınırlar |
 | `rtl/core/countdown_fsm.vhd` | Ek 1 geri sayımı |
 | `rtl/core/bin2bcd.vhd` | LCD için ikilikten BCD'ye çevirici |
 | `rtl/peripherals/` | XADC, fan PWM, buzzer, 7-segment ve LCD sürücüleri |

@@ -6,6 +6,8 @@
 --             DRP read strobe ('den') at address 0x16.
 --           * When XADC responds with 'drdy', latches the 12 MSBs
 --             drp_do(15 downto 4) into the latest-reading register.
+--           * If 'drdy' never comes (e.g. Vivado Hardware Manager is using the
+--             XADC over JTAG), the read is given up after ~10 us and retried.
 --           * On every 'sample_tick' (100 Hz), outputs that latest 12-bit
 --             reading with a 1-clock 'sample_valid' strobe to moving_avg8.
 --           Separated from the UNISIM XADC primitive so the DRP logic can be
@@ -35,6 +37,9 @@ end entity xadc_drp_ctrl;
 architecture rtl of xadc_drp_ctrl is
     constant C_VAUX6_ADDR : std_logic_vector(6 downto 0) := "0010110"; -- 0x16
 
+    constant C_DRDY_TIMEOUT : natural := 1023;                        -- clocks
+    signal wait_cnt    : natural range 0 to C_DRDY_TIMEOUT := 0;
+
     signal den_reg     : std_logic := '0';
     signal wait_drdy   : std_logic := '0';
     signal latest_adc  : std_logic_vector(C_ADC_WIDTH-1 downto 0) := (others => '0');
@@ -58,6 +63,13 @@ begin
                 if eoc = '1' and wait_drdy = '0' then
                     den_reg   <= '1';
                     wait_drdy <= '1';
+                    wait_cnt  <= 0;
+                elsif wait_drdy = '1' then
+                    if wait_cnt = C_DRDY_TIMEOUT then
+                        wait_drdy <= '0';        -- answer lost: allow a new read
+                    else
+                        wait_cnt <= wait_cnt + 1;
+                    end if;
                 end if;
 
                 -- Capture 12-bit ADC code (MSBs 15..4) when DRP data is ready
