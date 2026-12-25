@@ -9,7 +9,7 @@
 --             * MUTED (Ext. 2) : muted = '1' -> silent
 --           Uses two tick_counter + toggle_ff pairs (50 % duty square waves)
 --           and a 2-to-1 tone MUX selected by 'buzzer_hi'.
---           Set ACTIVE_BUZZER = true in Week 12 if the training-board buzzer
+--           Set ACTIVE_BUZZER = true if the training-board buzzer
 --           is an active (self-oscillating) DC buzzer.
 --------------------------------------------------------------------------------
 library ieee;

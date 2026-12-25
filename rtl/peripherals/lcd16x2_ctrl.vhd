@@ -59,6 +59,7 @@ architecture rtl of lcd16x2_ctrl is
     constant D_CLEAR  : natural := sel_delay(200_000,   6);   -- 2 ms  (>1.52 ms)
     constant D_CMD    : natural := sel_delay(6_000,     3);   -- 60 us (>37 us)
     constant D_EPULSE : natural := sel_delay(100,       2);   -- 1 us  (>450 ns)
+    constant D_RS_SETUP : natural := sel_delay(100,     2);   -- 1 us RS setup (>40 ns)
     constant D_NIBGAP : natural := sel_delay(100,       2);   -- 1 us between hi/lo nibbles
 
     -- Helper: convert ASCII character or BCD digit to 8-bit std_logic_vector
@@ -71,6 +72,27 @@ architecture rtl of lcd16x2_ctrl is
     begin
         return std_logic_vector(to_unsigned(48, 8) + resize(d, 8)); -- '0' + d
     end function;
+
+    -- One 16-character LCD line, converted from a string at elaboration time.
+    type line_t is array (0 to 15) of std_logic_vector(7 downto 0);
+    function to_line(s : string(1 to 16)) return line_t is
+        variable l : line_t;
+    begin
+        for i in 0 to 15 loop
+            l(i) := ch(s(i + 1));
+        end loop;
+        return l;
+    end function;
+
+    -- Message texts; blanks at the number positions are replaced by BCD digits.
+    constant TXT_WARMUP : line_t := to_line("MQ-2 WARM-UP    ");
+    constant TXT_RAPID  : line_t := to_line("RAPID RISE   .  ");
+    constant TXT_LEVEL  : line_t := to_line("GAS LEVEL:   .  ");
+    constant TXT_WAIT   : line_t := to_line("WAIT    s       ");
+    constant TXT_SAFE   : line_t := to_line("SAFE            ");
+    constant TXT_WARN   : line_t := to_line("Gas Increasing  ");
+    constant TXT_DANGER : line_t := to_line("DANGER          ");
+    constant TXT_MUTED  : line_t := to_line("DANGER MUTED    ");
 
     -- BCD registers from bin2bcd
     signal g_tens, g_ones, g_tenths : unsigned(3 downto 0);
@@ -87,6 +109,7 @@ architecture rtl of lcd16x2_ctrl is
         S_LINE2_CMD,
         S_LINE2_DATA,
         S_SEND_HI_SETUP,
+        S_SEND_HI_RISE,
         S_SEND_HI_E,
         S_SEND_GAP,
         S_SEND_LO_SETUP,
@@ -139,71 +162,24 @@ begin
         );
 
     ---------------------------------------------------------------- Line 1 3-to-1 MUX
-    -- 0: "MQ-2 WARM-UP    "
-    -- 1: "RAPID RISE xx.x "
-    -- 2: "GAS LEVEL: xx.x "
     process (snap_state, snap_rapid, snap_gtens, snap_gones, snap_gtenths, char_idx)
-        variable c_tens : std_logic_vector(7 downto 0);
     begin
-        if snap_gtens = 0 then
-            c_tens := ch(' ');               -- leading blank for 0.0..9.9
-        else
-            c_tens := bcd_ascii(snap_gtens); -- '1' for 10.0
-        end if;
-
         if snap_state = ST_WARMUP then
-            case char_idx is
-                when 0  => line1_char <= ch('M');
-                when 1  => line1_char <= ch('Q');
-                when 2  => line1_char <= ch('-');
-                when 3  => line1_char <= ch('2');
-                when 4  => line1_char <= ch(' ');
-                when 5  => line1_char <= ch('W');
-                when 6  => line1_char <= ch('A');
-                when 7  => line1_char <= ch('R');
-                when 8  => line1_char <= ch('M');
-                when 9  => line1_char <= ch('-');
-                when 10 => line1_char <= ch('U');
-                when 11 => line1_char <= ch('P');
-                when others => line1_char <= ch(' ');
-            end case;
-        elsif snap_rapid = '1' then
-            case char_idx is
-                when 0  => line1_char <= ch('R');
-                when 1  => line1_char <= ch('A');
-                when 2  => line1_char <= ch('P');
-                when 3  => line1_char <= ch('I');
-                when 4  => line1_char <= ch('D');
-                when 5  => line1_char <= ch(' ');
-                when 6  => line1_char <= ch('R');
-                when 7  => line1_char <= ch('I');
-                when 8  => line1_char <= ch('S');
-                when 9  => line1_char <= ch('E');
-                when 10 => line1_char <= ch(' ');
-                when 11 => line1_char <= c_tens;
-                when 12 => line1_char <= bcd_ascii(snap_gones);
-                when 13 => line1_char <= ch('.');
-                when 14 => line1_char <= bcd_ascii(snap_gtenths);
-                when others => line1_char <= ch(' ');
-            end case;
+            line1_char <= TXT_WARMUP(char_idx);
         else
-            case char_idx is
-                when 0  => line1_char <= ch('G');
-                when 1  => line1_char <= ch('A');
-                when 2  => line1_char <= ch('S');
-                when 3  => line1_char <= ch(' ');
-                when 4  => line1_char <= ch('L');
-                when 5  => line1_char <= ch('E');
-                when 6  => line1_char <= ch('V');
-                when 7  => line1_char <= ch('E');
-                when 8  => line1_char <= ch('L');
-                when 9  => line1_char <= ch(':');
-                when 10 => line1_char <= ch(' ');
-                when 11 => line1_char <= c_tens;
+            if snap_rapid = '1' then
+                line1_char <= TXT_RAPID(char_idx);
+            else
+                line1_char <= TXT_LEVEL(char_idx);
+            end if;
+            case char_idx is                     -- insert "xx.x"
+                when 11 =>
+                    if snap_gtens /= 0 then      -- blank for 0.0..9.9
+                        line1_char <= bcd_ascii(snap_gtens);
+                    end if;
                 when 12 => line1_char <= bcd_ascii(snap_gones);
-                when 13 => line1_char <= ch('.');
                 when 14 => line1_char <= bcd_ascii(snap_gtenths);
-                when others => line1_char <= ch(' ');
+                when others => null;
             end case;
         end if;
     end process;
@@ -213,77 +189,17 @@ begin
     line2_sel <= snap_state & snap_muted;
     process (line2_sel, snap_wtens, snap_wones, char_idx)
     begin
-        line2_char <= ch(' ');
         case line2_sel is
-            when "000" | "001" =>            -- WARM-UP: "WAIT xx s       "
+            when "000" | "001" =>                -- WARM-UP: insert seconds
                 case char_idx is
-                    when 0 => line2_char <= ch('W');
-                    when 1 => line2_char <= ch('A');
-                    when 2 => line2_char <= ch('I');
-                    when 3 => line2_char <= ch('T');
-                    when 4 => line2_char <= ch(' ');
                     when 5 => line2_char <= bcd_ascii(snap_wtens);
                     when 6 => line2_char <= bcd_ascii(snap_wones);
-                    when 7 => line2_char <= ch(' ');
-                    when 8 => line2_char <= ch('s');
-                    when others => line2_char <= ch(' ');
+                    when others => line2_char <= TXT_WAIT(char_idx);
                 end case;
-
-            when "010" | "011" =>            -- SAFE: "SAFE            "
-                case char_idx is
-                    when 0 => line2_char <= ch('S');
-                    when 1 => line2_char <= ch('A');
-                    when 2 => line2_char <= ch('F');
-                    when 3 => line2_char <= ch('E');
-                    when others => line2_char <= ch(' ');
-                end case;
-
-            when "100" | "101" =>            -- WARNING: "Gas Increasing  "
-                case char_idx is
-                    when 0  => line2_char <= ch('G');
-                    when 1  => line2_char <= ch('a');
-                    when 2  => line2_char <= ch('s');
-                    when 3  => line2_char <= ch(' ');
-                    when 4  => line2_char <= ch('I');
-                    when 5  => line2_char <= ch('n');
-                    when 6  => line2_char <= ch('c');
-                    when 7  => line2_char <= ch('r');
-                    when 8  => line2_char <= ch('e');
-                    when 9  => line2_char <= ch('a');
-                    when 10 => line2_char <= ch('s');
-                    when 11 => line2_char <= ch('i');
-                    when 12 => line2_char <= ch('n');
-                    when 13 => line2_char <= ch('g');
-                    when others => line2_char <= ch(' ');
-                end case;
-
-            when "110" =>                    -- DANGER: "DANGER          "
-                case char_idx is
-                    when 0 => line2_char <= ch('D');
-                    when 1 => line2_char <= ch('A');
-                    when 2 => line2_char <= ch('N');
-                    when 3 => line2_char <= ch('G');
-                    when 4 => line2_char <= ch('E');
-                    when 5 => line2_char <= ch('R');
-                    when others => line2_char <= ch(' ');
-                end case;
-
-            when others =>                   -- "111" DANGER MUTED
-                case char_idx is
-                    when 0  => line2_char <= ch('D');
-                    when 1  => line2_char <= ch('A');
-                    when 2  => line2_char <= ch('N');
-                    when 3  => line2_char <= ch('G');
-                    when 4  => line2_char <= ch('E');
-                    when 5  => line2_char <= ch('R');
-                    when 6  => line2_char <= ch(' ');
-                    when 7  => line2_char <= ch('M');
-                    when 8  => line2_char <= ch('U');
-                    when 9  => line2_char <= ch('T');
-                    when 10 => line2_char <= ch('E');
-                    when 11 => line2_char <= ch('D');
-                    when others => line2_char <= ch(' ');
-                end case;
+            when "010" | "011" => line2_char <= TXT_SAFE(char_idx);
+            when "100" | "101" => line2_char <= TXT_WARN(char_idx);
+            when "110"         => line2_char <= TXT_DANGER(char_idx);
+            when others        => line2_char <= TXT_MUTED(char_idx);
         end case;
     end process;
 
@@ -400,9 +316,17 @@ begin
                     when S_SEND_HI_SETUP =>
                         rs_reg    <= tx_rs;
                         d_reg     <= tx_byte(7 downto 4);
-                        e_reg     <= '1';
-                        delay_cnt <= D_EPULSE;
-                        st        <= S_SEND_HI_E;
+                        delay_cnt <= D_RS_SETUP;
+                        st        <= S_SEND_HI_RISE;
+
+                    when S_SEND_HI_RISE =>       -- RS must be stable before E rises
+                        if delay_cnt = 0 then
+                            e_reg     <= '1';
+                            delay_cnt <= D_EPULSE;
+                            st        <= S_SEND_HI_E;
+                        else
+                            delay_cnt <= delay_cnt - 1;
+                        end if;
 
                     when S_SEND_HI_E =>
                         if delay_cnt = 0 then

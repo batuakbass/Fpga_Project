@@ -1,8 +1,6 @@
 ## =============================================================================
 ## EE2003 Group S2.G12 - Gas Leak Detector - Basys3 (xc7a35tcpg236-1)
 ## Pin map from Project Proposal Section 9.
-## Ports that are not yet driven by a finished module are still constrained so
-## the bitstream is generated with the final pinout from Week 10 onwards.
 ## =============================================================================
 
 ## ---- 100 MHz system clock ---------------------------------------------------

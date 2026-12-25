@@ -14,12 +14,7 @@ use ieee.numeric_std.all;
 package gas_detector_pkg is
 
     ---------------------------------------------------------------------------
-    -- Clock (single clock domain, 100 MHz, 10 ns)
-    ---------------------------------------------------------------------------
-    constant C_CLK_HZ          : natural := 100_000_000;
-
-    ---------------------------------------------------------------------------
-    -- Counter terminal values (Proposal Section 7 - Counters)
+    -- Counter terminal values for the single 100 MHz clock (10 ns)
     -- A counter counts 0 .. MAX and emits a one-clock tick when it wraps.
     ---------------------------------------------------------------------------
     constant C_TICK_100HZ_MAX  : natural := 999_999;      -- 10 ms  sample tick
@@ -32,7 +27,6 @@ package gas_detector_pkg is
     constant C_PWM_MAX         : natural := 19_999;       -- 5 kHz PWM period
 
     constant C_WARMUP_SECONDS  : natural := 30;           -- MQ-2 heater warm-up
-    constant C_COUNTDOWN_START : natural := 3;            -- Extension 1: 3-2-1
 
     ---------------------------------------------------------------------------
     -- Main FSM state codes (2-bit state register, Proposal Section 6)
@@ -54,7 +48,8 @@ package gas_detector_pkg is
     constant C_RAPID_RISE_DIFF : natural := 10;  -- +1.0 within 1 s -> RAPID RISE
 
     ---------------------------------------------------------------------------
-    -- XADC / calibration (Proposal Section 8). Re-measured in Week 12.
+    -- XADC / calibration (Proposal Section 8).
+    -- Replace D0 / DFS with the values measured on the training board.
     ---------------------------------------------------------------------------
     constant C_ADC_WIDTH       : natural := 12;  -- 0..4095 for 0..1 V
     constant C_AVG_DEPTH_LOG2  : natural := 3;   -- 8-sample moving average
@@ -70,7 +65,7 @@ package gas_detector_pkg is
     -- Fan PWM compare values (Proposal Section 8)
     ---------------------------------------------------------------------------
     constant C_PWM_PER_G10     : natural := 200;   -- compare = 200 * G10 -> 10*G %
-    constant C_PWM_EXT1_FIXED  : natural := 6000;  -- 30 % (Week 12 min-spin may raise it)
+    constant C_PWM_EXT1_FIXED  : natural := 6000;  -- 30 %
 
 end package gas_detector_pkg;
 

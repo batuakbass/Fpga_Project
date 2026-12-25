@@ -2,8 +2,7 @@
 -- EE2003 Group S2.G12 - Gas Leak Detector
 -- File    : moving_avg8.vhd                    Owner: Hatip Adar Temel
 -- Purpose : Registers of the sensor path:
---             * 12-bit XADC sample register
---             * 8 x 12-bit shift register (latest 8 samples)
+--             * 8 x 12-bit shift register (latest 8 XADC samples)
 --             * 15-bit accumulator: sum <= sum + new - oldest
 --             * average = sum >> 3  (12-bit)
 --           A new average is valid one clock after 'sample_valid'.
@@ -26,21 +25,18 @@ end entity moving_avg8;
 
 architecture rtl of moving_avg8 is
     type shreg_t is array (0 to 7) of unsigned(C_ADC_WIDTH-1 downto 0);
-    signal shreg      : shreg_t := (others => (others => '0'));
-    signal sample_reg : unsigned(C_ADC_WIDTH-1 downto 0) := (others => '0');
-    signal acc        : unsigned(C_ACC_WIDTH-1 downto 0) := (others => '0');
-    signal valid_d    : std_logic := '0';
+    signal shreg   : shreg_t := (others => (others => '0'));
+    signal acc     : unsigned(C_ACC_WIDTH-1 downto 0) := (others => '0');
+    signal valid_d : std_logic := '0';
 begin
     process (clk)
     begin
         if rising_edge(clk) then
             valid_d <= '0';
             if rst = '1' then
-                shreg      <= (others => (others => '0'));
-                sample_reg <= (others => '0');
-                acc        <= (others => '0');
+                shreg <= (others => (others => '0'));
+                acc   <= (others => '0');
             elsif sample_valid = '1' then
-                sample_reg <= unsigned(sample_in);
                 -- shift register: element 0 = newest, element 7 = oldest
                 shreg(0) <= unsigned(sample_in);
                 for i in 1 to 7 loop

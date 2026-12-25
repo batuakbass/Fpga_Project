@@ -42,7 +42,7 @@ set tb_files [lsort [glob -nocomplain [file join $root tb *.vhd]]]
 add_files -norecurse -fileset sim_1 $tb_files
 set_property top tb_gas_main_fsm [get_filesets sim_1]
 set_property top_lib xil_defaultlib [get_filesets sim_1]
-# testbenches stop their own clock (< 100 us); 1 ms is a safe upper bound
+# unit testbenches stop their own clock (< 100 us); tb_gas_detector_top needs 'run all'
 set_property -name {xsim.simulate.runtime} -value {1ms} -objects [get_filesets sim_1]
 # Fix Vivado 2015.3 xelab multi-thread teardown hang on Windows 10/11
 set_property -name {xsim.elaborate.mt_level} -value {off} -objects [get_filesets sim_1]
@@ -53,6 +53,6 @@ update_compile_order -fileset sim_1
 puts "=================================================================="
 puts " Project created: $proj_dir/$proj_name.xpr"
 puts " Simulation top : tb_gas_main_fsm  (change in Simulation Settings)"
-puts " Week 10 TBs    : tb_input_ffs, tb_counters, tb_sensor_path, tb_gas_main_fsm"
-puts " Week 11 TBs    : tb_pwm_fan, tb_buzzer_driver, tb_seg7_driver, tb_lcd16x2_ctrl, tb_xadc_interface"
+puts " All tests      : source scripts/run_all_tests.tcl"
+puts " Full system    : tb_gas_detector_top (use 'run all', about 19 ms)"
 puts "=================================================================="

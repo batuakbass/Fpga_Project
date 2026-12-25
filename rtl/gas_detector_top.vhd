@@ -7,7 +7,6 @@
 --             sensor  : xadc_interface -> moving_avg8 -> gas_scaler -> g10_history_reg
 --             control : gas_main_fsm, mute_ff, countdown_fsm, toggle_ff (2 Hz flash)
 --             outputs : LEDs, buzzer_driver, pwm_fan, seg7_driver, lcd16x2_ctrl
---           Week 10: baseline modules are real; peripherals are stubs.
 --------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -23,7 +22,8 @@ entity gas_detector_top is
         MAX_1S      : natural := C_TICK_1S_MAX;
         DEBOUNCE    : natural := C_DEBOUNCE_MAX;
         CAL_D0      : natural := C_CAL_D0;
-        CAL_DFS     : natural := C_CAL_DFS
+        CAL_DFS     : natural := C_CAL_DFS;
+        LCD_FAST    : boolean := false        -- true only in tb_gas_detector_top
     );
     port (
         clk        : in  std_logic;
@@ -136,7 +136,8 @@ begin
                   digit => cd_digit, show_digit => cd_show, fan_run => fan_run);
 
     ---------------------------------------------------------------- outputs
-    led_green  <= green_on;
+    -- DANGER: all three LEDs flash (project manual, behaviour table)
+    led_green  <= green_on or (red_fl and flash);
     led_yellow <= yellow_fl and flash;
     led_red    <= red_fl and flash;
 
@@ -154,6 +155,7 @@ begin
         port map (digit => cd_digit4, show => cd_show, seg => seg, dp => dp, an => an);
 
     u_lcd : entity work.lcd16x2_ctrl
+        generic map (SIM_FAST => LCD_FAST)
         port map (clk => clk, rst => rst, refresh => tick_200ms, state => state, muted => muted,
                   rapid_rise => rapid_rise, g10 => g10, wait_sec => warm_left,
                   lcd_rs => lcd_rs, lcd_e => lcd_e, lcd_d => lcd_d);
