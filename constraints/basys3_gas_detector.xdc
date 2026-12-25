@@ -21,6 +21,11 @@ set_property -dict { PACKAGE_PIN K17 IOSTANDARD LVCMOS33 } [get_ports led_green]
 set_property -dict { PACKAGE_PIN M18 IOSTANDARD LVCMOS33 } [get_ports led_yellow]  ;# JC2
 set_property -dict { PACKAGE_PIN N17 IOSTANDARD LVCMOS33 } [get_ports led_red]     ;# JC3
 
+## ---- Same three signals on the Basys3 on-board LEDs -------------------------
+set_property -dict { PACKAGE_PIN U16 IOSTANDARD LVCMOS33 } [get_ports {led_board[0]}]  ;# LD0 green
+set_property -dict { PACKAGE_PIN E19 IOSTANDARD LVCMOS33 } [get_ports {led_board[1]}]  ;# LD1 yellow
+set_property -dict { PACKAGE_PIN U19 IOSTANDARD LVCMOS33 } [get_ports {led_board[2]}]  ;# LD2 red
+
 ## ---- Motor driver (EN = PWM, IN1 = 1, IN2 = 0) and buzzer on Pmod JA ---------
 set_property -dict { PACKAGE_PIN J1  IOSTANDARD LVCMOS33 } [get_ports motor_en]    ;# JA1
 set_property -dict { PACKAGE_PIN L2  IOSTANDARD LVCMOS33 } [get_ports motor_in1]   ;# JA2

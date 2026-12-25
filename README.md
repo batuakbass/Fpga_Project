@@ -17,6 +17,7 @@ MQ-2 sensörünün analog çıkışı XADC ile okunur, 0.0–10.0 arası gaz sev
 
 - **Histerezis:** WARNING'e 1.0'da girilir, 0.8'in altında çıkılır. DANGER'a 4.0'da girilir, 3.5'in altında çıkılır.
 - **Hız sınırı:** G saniyede en fazla 2.5 yükselir, en fazla 0.25 düşer. Değer ani sıçramaz, gaz kesilince alarm ve fan hemen kapanmaz. Hızlar pakette `C_RISE_SAMPLES` ve `C_FALL_SAMPLES` ile ayarlanır.
+- **LED yedeği:** Aynı üç sinyal Basys 3 üzerindeki LD0 (yeşil), LD1 (sarı) ve LD2'de (kırmızı) de görünür.
 - **RAPID RISE:** G bir saniye içinde 1.0 veya daha fazla artarsa LCD'nin 1. satırında görünür.
 - **BTNU:** reset, WARM-UP'a döner.
 - **Ek 1 (SW0 = 1):** WARNING'de 7-segment 3-2-1 sayar, sonra fan %80 ile çalışır.
@@ -87,3 +88,5 @@ source scripts/run_all_tests.tcl
 - `C_CAL_DFS`: G = 10.0 sayılacak XADC değeri (şu an 2500)
 
 Bölücü çıkışındaki voltajdan hesap: `XADC = V × 4096`. Örnek: 0.103 V → 420.
+
+İki değer de öneri raporundaki başlangıç değeridir, voltmetreyle ölçülmedi. Kartta temiz havada ekranın 0.0 gösterdiği doğrulandı. 0–10 ölçeği görecelidir, ppm değildir.

@@ -14,7 +14,9 @@
 --                 WARNING     -> "Gas Increasing  "
 --                 DANGER      -> "DANGER          "
 --                 DANGER+MUTE -> "DANGER MUTED    "
---             * Refreshes both lines on every 'refresh' (200 ms) tick.
+--             * Refreshes both lines on every 'refresh' (200 ms) tick. Each refresh
+--               first repeats the 4-bit init with 0x02 (home) instead of 0x01
+--               (clear), so motor noise on E cannot leave the LCD out of step.
 --           Set SIM_FAST = true in testbenches to shrink HD44780 millisecond
 --           waits to a few clock cycles.
 --------------------------------------------------------------------------------
@@ -122,6 +124,7 @@ architecture rtl of lcd16x2_ctrl is
     signal delay_cnt  : natural range 0 to 2_000_000 := D_PWR_ON;
     signal post_delay : natural range 0 to 2_000_000 := D_CMD;
     signal init_idx   : natural range 0 to 7 := 0;
+    signal powered_up : std_logic := '0';  -- '1' after the first init (clear done)
     signal char_idx   : natural range 0 to 15 := 0;
 
     signal tx_rs      : std_logic := '0';
@@ -211,6 +214,7 @@ begin
                 st        <= S_PWR_WAIT;
                 delay_cnt <= D_PWR_ON;
                 init_idx  <= 0;
+                powered_up <= '0';
                 char_idx  <= 0;
                 rs_reg    <= '0';
                 e_reg     <= '0';
@@ -236,11 +240,17 @@ begin
                             when 5 => tx_byte <= x"0C"; tx_nibble <= '0'; post_delay <= D_CMD;
                             when 6 => tx_byte <= x"06"; tx_nibble <= '0'; post_delay <= D_CMD;
                             when others =>
-                                tx_byte <= x"01"; tx_nibble <= '0'; post_delay <= D_CLEAR;
+                                if powered_up = '0' then
+                                    tx_byte <= x"01";   -- clear (only after power-on / reset)
+                                else
+                                    tx_byte <= x"02";   -- home: no flicker
+                                end if;
+                                tx_nibble <= '0'; post_delay <= D_CLEAR;
                         end case;
                         if init_idx = 7 then
-                            ret_st <= S_LINE1_CMD;   -- draw first frame right after init
-                            -- snapshot current inputs for the initial frame
+                            powered_up <= '1';
+                            ret_st <= S_LINE1_CMD;
+                            -- snapshot of the inputs for this frame
                             snap_state   <= state;
                             snap_muted   <= muted;
                             snap_rapid   <= rapid_rise;
@@ -257,15 +267,8 @@ begin
 
                     when S_IDLE =>
                         if refresh = '1' then
-                            snap_state   <= state;
-                            snap_muted   <= muted;
-                            snap_rapid   <= rapid_rise;
-                            snap_gtens   <= g_tens;
-                            snap_gones   <= g_ones;
-                            snap_gtenths <= g_tenths;
-                            snap_wtens   <= w_tens;
-                            snap_wones   <= w_ones;
-                            st           <= S_LINE1_CMD;
+                            init_idx <= 0;
+                            st       <= S_INIT_STEP;
                         end if;
 
                     when S_LINE1_CMD =>

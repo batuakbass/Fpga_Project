@@ -37,6 +37,7 @@ entity gas_detector_top is
         led_green  : out std_logic;
         led_yellow : out std_logic;
         led_red    : out std_logic;
+        led_board  : out std_logic_vector(2 downto 0);  -- LD2..LD0 = red, yellow, green
         buzzer     : out std_logic;
         motor_en   : out std_logic;
         motor_in1  : out std_logic;
@@ -74,6 +75,7 @@ architecture structural of gas_detector_top is
     signal green_on, yellow_fl       : std_logic;
     signal red_fl, buz_on, buz_hi    : std_logic;
     signal muted                     : std_logic;
+    signal leds                      : std_logic_vector(2 downto 0);
     signal cd_digit                  : unsigned(1 downto 0);
     signal cd_show, fan_run          : std_logic;
     signal cd_digit4                 : unsigned(3 downto 0);
@@ -144,9 +146,14 @@ begin
 
     ---------------------------------------------------------------- outputs
     -- DANGER: all three LEDs flash (project manual, behaviour table)
-    led_green  <= green_on or (red_fl and flash);
-    led_yellow <= yellow_fl and flash;
-    led_red    <= red_fl and flash;
+    leds(0) <= green_on or (red_fl and flash);
+    leds(1) <= yellow_fl and flash;
+    leds(2) <= red_fl and flash;
+
+    led_green  <= leds(0);
+    led_yellow <= leds(1);
+    led_red    <= leds(2);
+    led_board  <= leds;                          -- same signals on the Basys3 LEDs
 
     u_buz : entity work.buzzer_driver
         port map (clk => clk, rst => rst, buzzer_on => buz_on, buzzer_hi => buz_hi,

@@ -66,6 +66,8 @@ architecture sim of tb_gas_detector_top is
     signal lcd_d, an        : std_logic_vector(3 downto 0);
     signal seg              : std_logic_vector(6 downto 0);
     signal dp               : std_logic;
+    signal led_board        : std_logic_vector(2 downto 0);
+    signal mirror_ok        : boolean := true;
 
     signal line1, line2     : string(1 to 16) := (others => ' ');
     signal rapid_seen       : boolean := false;
@@ -80,9 +82,18 @@ begin
         port map (clk => clk, btnu => btnu, btnc => btnc, sw0 => sw0,
                   vauxp6 => '0', vauxn6 => '0',
                   led_green => led_g, led_yellow => led_y, led_red => led_r,
+                  led_board => led_board,
                   buzzer => buzzer, motor_en => fan, motor_in1 => in1, motor_in2 => in2,
                   lcd_rs => lcd_rs, lcd_e => lcd_e, lcd_d => lcd_d,
                   seg => seg, dp => dp, an => an);
+
+    -- The Basys3 LEDs must always show the same signals as the training board
+    mirror : process (clk)
+    begin
+        if falling_edge(clk) and led_board /= led_r & led_y & led_g then
+            mirror_ok <= false;
+        end if;
+    end process;
 
     -- Virtual HD44780 (4-bit mode): latches a nibble on every falling edge of E
     lcd_model : process (lcd_e)
@@ -280,6 +291,7 @@ begin
         go_to(29800);
         measure(20_000);
         check(g = 0 and y = 0 and r = 0 and b = 0 and m = 0, "BTNU -> WARM-UP, outputs OFF");
+        check(mirror_ok, "LD2..LD0 must mirror the training board LEDs");
         check(rs_setup_ok, "LCD RS must be stable before E rises");
 
         if errors = 0 then

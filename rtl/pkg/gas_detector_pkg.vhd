@@ -53,12 +53,12 @@ package gas_detector_pkg is
 
     ---------------------------------------------------------------------------
     -- XADC / calibration (Proposal Section 8).
-    -- Replace D0 / DFS with the values measured on the training board.
+    -- D0 / DFS are the proposal values; clean air reads 0.0 on the board.
     ---------------------------------------------------------------------------
     constant C_ADC_WIDTH       : natural := 12;  -- 0..4095 for 0..1 V
     constant C_AVG_DEPTH_LOG2  : natural := 3;   -- 8-sample moving average
     constant C_ACC_WIDTH       : natural := C_ADC_WIDTH + C_AVG_DEPTH_LOG2; -- 15
-    constant C_CAL_D0          : natural := 420;   -- clean air reading
+    constant C_CAL_D0          : natural := 420;   -- clean air level
     constant C_CAL_DFS         : natural := 2500;  -- reading defined as G = 10.0
     constant C_SCALE_SHIFT     : natural := 16;
 
